@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟 - Pomodoro Timer</title>
+<style>
+  :root {
+    --work: #e74c3c;
+    --work-light: #fce4e4;
+    --break: #2ecc71;
+    --break-light: #e4fceb;
+    --bg: #f5f5f5;
+    --card: #ffffff;
+    --text: #2c3e50;
+    --text-light: #7f8c8d;
+    --border: #e0e0e0;
+    --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 40px 20px;
+  }
+
+  .container {
+    display: flex;
+    gap: 32px;
+    max-width: 800px;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* Timer Card */
+  .timer-card {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 40px 36px 32px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 340px;
+    flex: 1;
+  }
+
+  .mode-tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--bg);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 28px;
+  }
+
+  .mode-tab {
+    padding: 8px 20px;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-light);
+    background: transparent;
+    transition: all 0.2s;
+  }
+
+  .mode-tab.active {
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+
+  .timer-ring {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    margin-bottom: 24px;
+  }
+
+  .timer-ring svg {
+    transform: rotate(-90deg);
+  }
+
+  .timer-ring .bg-circle {
+    fill: none;
+    stroke: var(--bg);
+    stroke-width: 8;
+  }
+
+  .timer-ring .progress-circle {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.3s linear, stroke 0.3s;
+  }
+
+  .timer-ring .progress-circle.work { stroke: var(--work); }
+  .timer-ring .progress-circle.break { stroke: var(--break); }
+
+  .timer-display {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .timer-time {
+    font-size: 56px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 2px;
+  }
+
+  .timer-label {
+    font-size: 13px;
+    color: var(--text-light);
+    margin-top: 4px;
+    font-weight: 500;
+  }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+  }
+
+  .btn {
+    padding: 10px 28px;
+    border-radius: 24px;
+    border: none;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 600;
+    transition: all 0.15s;
+  }
+
+  .btn:hover { transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+
+  .btn-start {
+    background: var(--work);
+    color: #fff;
+  }
+
+  .btn-start:hover { background: #c0392b; }
+
+  .btn-pause {
+    background: #f39c12;
+    color: #fff;
+  }
+
+  .btn-pause:hover { background: #d68910; }
+
+  .btn-reset {
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .btn-reset:hover { background: #d5d5d5; }
+
+  .session-count {
+    margin-top: 20px;
+    font-size: 13px;
+    color: var(--text-light);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .session-count .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--work);
+    display: inline-block;
+  }
+
+  .session-count .dot.break-dot { background: var(--break); }
+
+  /* Task Card */
+  .task-card {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 28px 28px 24px;
+    box-shadow: var(--shadow);
+    min-width: 300px;
+    flex: 1;
+    max-height: 480px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .task-card h2 {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .task-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .task-input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .task-input:focus { border-color: var(--work); }
+
+  .btn-add {
+    padding: 10px 18px;
+    border-radius: 10px;
+    border: none;
+    background: var(--work);
+    color: #fff;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    transition: 0.15s;
+  }
+
+  .btn-add:hover { background: #c0392b; }
+
+  .task-list {
+    list-style: none;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  .task-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 6px;
+    border-bottom: 1px solid var(--bg);
+    transition: background 0.15s;
+  }
+
+  .task-item:hover { background: var(--bg); border-radius: 8px; }
+
+  .task-checkbox {
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--border);
+    border-radius: 50%;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+
+  .task-checkbox.done {
+    background: var(--break);
+    border-color: var(--break);
+  }
+
+  .task-checkbox.done::after {
+    content: '✓';
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .task-text {
+    flex: 1;
+    font-size: 14px;
+  }
+
+  .task-text.completed {
+    text-decoration: line-through;
+    color: var(--text-light);
+  }
+
+  .task-pomos {
+    font-size: 12px;
+    color: var(--text-light);
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+
+  .task-delete {
+    width: 26px;
+    height: 26px;
+    border: none;
+    background: transparent;
+    color: #bdc3c7;
+    cursor: pointer;
+    border-radius: 50%;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .task-delete:hover { color: var(--work); background: var(--work-light); }
+
+  .empty-hint {
+    text-align: center;
+    color: var(--text-light);
+    font-size: 13px;
+    padding: 20px;
+  }
+
+  @media (max-width: 720px) {
+    .container { flex-direction: column; align-items: center; }
+    .timer-card, .task-card { min-width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Timer -->
+  <div class="timer-card">
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="work">工作 25:00</button>
+      <button class="mode-tab" data-mode="break">休息 05:00</button>
+    </div>
+
+    <div class="timer-ring">
+      <svg width="260" height="260" viewBox="0 0 260 260">
+        <circle class="bg-circle" cx="130" cy="130" r="120"/>
+        <circle class="progress-circle work" id="progress" cx="130" cy="130" r="120"
+                stroke-dasharray="753.98" stroke-dashoffset="0"/>
+      </svg>
+      <div class="timer-display">
+        <span class="timer-time" id="timeDisplay">25:00</span>
+        <span class="timer-label" id="modeLabel">工作时间</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-start" id="btnStart">开始</button>
+      <button class="btn btn-reset" id="btnReset">重置</button>
+    </div>
+
+    <div class="session-count" id="sessionInfo">
+      今日完成：<span id="doneCount">0</span> 个番茄
+    </div>
+  </div>
+
+  <!-- Tasks -->
+  <div class="task-card">
+    <h2>任务列表</h2>
+    <div class="task-input-row">
+      <input class="task-input" id="taskInput" placeholder="添加新任务..." maxlength="60">
+      <button class="btn-add" id="btnAdd">添加</button>
+    </div>
+    <ul class="task-list" id="taskList">
+      <li class="empty-hint">还没有任务，添加一个开始吧</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+  const WORK_TIME = 25 * 60;
+  const BREAK_TIME = 5 * 60;
+  const CIRCUMFERENCE = 2 * Math.PI * 120;
+
+  let mode = 'work';
+  let timeLeft = WORK_TIME;
+  let totalTime = WORK_TIME;
+  let timerInterval = null;
+  let running = false;
+  let tasks = [];
+  let doneToday = 0;
+  let currentTaskId = null;
+
+  // DOM
+  const $time = document.getElementById('timeDisplay');
+  const $mode = document.getElementById('modeLabel');
+  const $progress = document.getElementById('progress');
+  const $btnStart = document.getElementById('btnStart');
+  const $btnReset = document.getElementById('btnReset');
+  const $doneCount = document.getElementById('doneCount');
+  const $taskInput = document.getElementById('taskInput');
+  const $taskList = document.getElementById('taskList');
+  const modeTabs = document.querySelectorAll('.mode-tab');
+
+  // Load from localStorage
+  try {
+    const saved = JSON.parse(localStorage.getItem('pomodoro_tasks') || 'null');
+    if (saved) { tasks = saved.tasks || []; doneToday = saved.doneToday || 0; }
+  } catch (e) {}
+
+  function save() {
+    try {
+      localStorage.setItem('pomodoro_tasks', JSON.stringify({ tasks, doneToday }));
+    } catch (e) {}
+  }
+
+  function formatTime(s) {
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+  }
+
+  function updateDisplay() {
+    $time.textContent = formatTime(timeLeft);
+    const progress = (totalTime - timeLeft) / totalTime;
+    $progress.style.strokeDashoffset = CIRCUMFERENCE * (1 - progress);
+    document.title = `${formatTime(timeLeft)} - ${mode === 'work' ? '工作' : '休息'} | 番茄钟`;
+  }
+
+  function updateProgressClass() {
+    $progress.className = 'progress-circle ' + mode;
+  }
+
+  function resetTimer() {
+    timeLeft = mode === 'work' ? WORK_TIME : BREAK_TIME;
+    totalTime = timeLeft;
+    updateDisplay();
+    updateProgressClass();
+  }
+
+  function switchMode(newMode) {
+    mode = newMode;
+    totalTime = mode === 'work' ? WORK_TIME : BREAK_TIME;
+    timeLeft = totalTime;
+    $mode.textContent = mode === 'work' ? '工作时间' : '休息时间';
+    modeTabs.forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+    updateDisplay();
+    updateProgressClass();
+    $progress.style.strokeDashoffset = 0;
+  }
+
+  function stopTimer() {
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    running = false;
+    $btnStart.textContent = '开始';
+    $btnStart.className = 'btn btn-start';
+  }
+
+  function playSound() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [440, 554, 659, 880].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.3, ctx.currentTime + i * 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.15 + 0.3);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.15);
+        osc.stop(ctx.currentTime + i * 0.15 + 0.3);
+      });
+    } catch (e) {}
+  }
+
+  function onComplete() {
+    stopTimer();
+    playSound();
+    if (mode === 'work') {
+      doneToday++;
+      $doneCount.textContent = doneToday;
+      if (currentTaskId !== null) {
+        const task = tasks.find(t => t.id === currentTaskId);
+        if (task) { task.pomos = (task.pomos || 0) + 1; }
+      }
+      renderTasks();
+      save();
+    }
+    const nextMode = mode === 'work' ? 'break' : 'work';
+    switchMode(nextMode);
+    startTimer();
+  }
+
+  function tick() {
+    if (timeLeft <= 0) { onComplete(); return; }
+    timeLeft--;
+    updateDisplay();
+  }
+
+  function startTimer() {
+    if (running) return;
+    running = true;
+    $btnStart.textContent = '暂停';
+    $btnStart.className = 'btn btn-pause';
+    timerInterval = setInterval(tick, 1000);
+  }
+
+  $btnStart.addEventListener('click', () => {
+    if (running) { stopTimer(); return; }
+    startTimer();
+  });
+
+  $btnReset.addEventListener('click', () => {
+    stopTimer();
+    resetTimer();
+  });
+
+  modeTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      if (running) return;
+      switchMode(tab.dataset.mode);
+    });
+  });
+
+  // Tasks
+  function renderTasks() {
+    $taskList.innerHTML = '';
+    if (tasks.length === 0) {
+      $taskList.innerHTML = '<li class="empty-hint">还没有任务，添加一个开始吧</li>';
+      return;
+    }
+    tasks.forEach(task => {
+      const li = document.createElement('li');
+      li.className = 'task-item';
+
+      const check = document.createElement('div');
+      check.className = 'task-checkbox' + (task.done ? ' done' : '');
+      check.addEventListener('click', () => {
+        task.done = !task.done;
+        save();
+        renderTasks();
+      });
+
+      const text = document.createElement('span');
+      text.className = 'task-text' + (task.done ? ' completed' : '');
+      text.textContent = task.title;
+
+      const pomos = document.createElement('span');
+      pomos.className = 'task-pomos';
+      pomos.innerHTML = '🍅 ' + (task.pomos || 0);
+
+      const del = document.createElement('button');
+      del.className = 'task-delete';
+      del.innerHTML = '×';
+      del.addEventListener('click', () => {
+        if (currentTaskId === task.id) currentTaskId = null;
+        tasks = tasks.filter(t => t.id !== task.id);
+        save();
+        renderTasks();
+      });
+
+      // Click task text to set as current
+      text.addEventListener('click', () => {
+        currentTaskId = task.id;
+        renderTasks();
+      });
+      if (task.id === currentTaskId) {
+        li.style.background = 'var(--work-light)';
+        li.style.borderRadius = '8px';
+      }
+
+      li.appendChild(check);
+      li.appendChild(text);
+      li.appendChild(pomos);
+      li.appendChild(del);
+      $taskList.appendChild(li);
+    });
+  }
+
+  function addTask() {
+    const title = $taskInput.value.trim();
+    if (!title) return;
+    tasks.push({ id: Date.now(), title, done: false, pomos: 0 });
+    $taskInput.value = '';
+    save();
+    renderTasks();
+  }
+
+  document.getElementById('btnAdd').addEventListener('click', addTask);
+  $taskInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') addTask();
+  });
+
+  // Init
+  $doneCount.textContent = doneToday;
+  renderTasks();
+  updateDisplay();
+  updateProgressClass();
+</script>
+</body>
+</html>
